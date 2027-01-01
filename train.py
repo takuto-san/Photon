@@ -17,11 +17,18 @@ subjects = ['ねこ', 'いぬ', 'とり', 'うさぎ', 'こども', 'せんせ�
 actions = ['ほんをよむ', 'みずをのむ', 'そらをみる', 'うたをうたう', 'はなをみる', 'みちをあるく']
 times = ['あさ', 'ひる', 'よる']
 train, test = [], []
+bpe_corpus = []
 for i, subject in enumerate(subjects):
     for j, action in enumerate(actions):
         for time in times:
             sentence = f'{time}、{subject}は{action}。\n'
-            (test if (i + j) % 4 == 0 else train).append(sentence)
+            if (i + j) % 4 == 0:
+                test.append(sentence)
+            else:
+                train.append(sentence)
+                # Pre-tokenization: prevent merges across known word boundaries.
+                # This keeps a prompt's token IDs identical to the full sentence's prefix.
+                bpe_corpus.extend((time, '、', subject, 'は', action, '。', '\n'))
 block = 32
 BPE_MERGES = 32
 
@@ -77,8 +84,8 @@ def generate(model, tokenizer, prompt, count=20):
 
 
 def main():
-    # Learn the vocabulary from training sentences only, never held-out sentences.
-    tokenizer = BPETokenizer.train(train, num_merges=BPE_MERGES)
+    # Learn from pre-tokenized training units only, never held-out sentences.
+    tokenizer = BPETokenizer.train(bpe_corpus, num_merges=BPE_MERGES)
     model = Model(tokenizer.vocab_size)
     x_train, y_train = batch(train, tokenizer)
     x_test, y_test = batch(test, tokenizer)
