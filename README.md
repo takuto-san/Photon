@@ -16,6 +16,21 @@ Docker のイメージ書き出し時に内部ディスク容量が不足した�
 
 容量が十分ある環境では通常の Dockerfile の実行手順も使えます。今回使った一時環境による再学習は `docker build --progress=plain -f Dockerfile.train --output type=local,dest=/tmp/language-model .` です。保存した重みを検証するには `cp /tmp/language-model/model.pt ./model.pt` でビルドコンテキストに置き、`docker build --progress=plain -f Dockerfile.verify --output type=local,dest=/tmp/language-verify .` を実行します。`model.pt` は再生成できる成果物なので Git 管理対象外です。ビルドキャッシュを使用すると学習が省略される場合があります。
 
-## トークナイザーの比較
+## BPEトークナイザー
 
-`python3 tokenizer.py` で、文字単位と UTF-8 バイト単位のトークン化を比較できます。このデモは PyTorch を使わず、モデルの学習や重みの変更も行いません。
+`tokenizer.py` は外部ライブラリを使わない、バイト単位BPEの実装です。初期IDの0〜255はUTF-8を構成する各バイトで、学習したペア結合ごとに256以降のIDを追加します。そのため、学習データに存在しない文字も含め、有効なUTF-8文字列は情報を失わずにエンコード・デコードできます。BPEの語彙数は、基礎の256に実際に学習できた結合数を加えた値です。
+
+```python
+from tokenizer import BPETokenizer
+
+corpus = ['ねこはねこ\n', 'ねこはねこ\n', 'cat cat\n', 'cat cat\n']
+tokenizer = BPETokenizer.train(corpus, num_merges=100)
+ids = tokenizer.encode('ねこcat')
+assert tokenizer.decode(ids) == 'ねこcat'
+tokenizer.save('outputs/tokenizer.json')
+restored = BPETokenizer.load('outputs/tokenizer.json')
+```
+
+`num_merges` は結合回数の上限で、語彙数そのものではありません。独立した各文章の中で隣接ペアの頻度を数え、最頻出のペアを順番に統合します。頻度が同じ場合は小さいトークンIDのペアを選ぶため、学習順は決定的です。
+
+`python3 tokenizer.py` で小さな日本語・英語コーパスを使うデモを、`python3 -m unittest discover -s tests -v` でBPEのテストを実行できます。どちらもPyTorchを使いません。現在の `train.py` はまだ従来の文字単位方式で、このトークナイザーをモデル学習へ組み込むのは次の段階です。
