@@ -33,6 +33,14 @@ class BPETokenizerTest(unittest.TestCase):
             self.assertLessEqual(len(learned), len(base))
             self.assertEqual(tokenizer.decode(learned), text)
 
+    def test_pretokenized_corpus_preserves_word_boundary_prefix(self):
+        units = ['あさ', '、', 'ねこ', 'は', 'うたをうたう', '。', '\n'] * 2
+        tokenizer = BPETokenizer.train(units, num_merges=16)
+        prompt_ids = tokenizer.encode('あさ、ねこは')
+        full_ids = tokenizer.encode('あさ、ねこはうたをうたう。\n')
+        self.assertEqual(full_ids[:len(prompt_ids)], prompt_ids)
+        self.assertEqual(tokenizer.decode(full_ids), 'あさ、ねこはうたをうたう。\n')
+
     def test_save_and_load_preserves_behavior(self):
         tokenizer = BPETokenizer.train(['abcabc', 'abcabc'], num_merges=4)
         with tempfile.TemporaryDirectory() as directory:
