@@ -1,0 +1,7 @@
+FROM python:3.12-slim AS verify
+WORKDIR /app
+RUN pip install --no-cache-dir torch==2.5.1 --index-url https://download.pytorch.org/whl/cpu
+COPY train.py infer.py model.pt ./
+RUN --network=none python infer.py model.pt 'あさ、ねこは'
+FROM scratch
+COPY --from=verify /app/model.pt /model.pt
