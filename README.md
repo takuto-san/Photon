@@ -10,11 +10,11 @@
 
 ## 今回の実測と保存済みモデル
 
-Docker のイメージ書き出し時に内部ディスク容量が不足したため、通常の `docker run` は未検証です。代わりにビルド中の一時環境で `Dockerfile.train` を実行し、重み `model.pt` を取り出しました。`Dockerfile.verify` の別の実行で重みを読み直し、「あさ、ねこは」から「あさ、ねこはみちをあるく。」を生成できました。どちらの学習・推論ステップもネットワーク無効、CPU 実行です。
+Docker のイメージ書き出し時に内部ディスク容量が不足したため、通常の `docker run` は未検証です。代わりにビルド中の一時環境で学習し、重み `model.pt` を取り出しました。別の実行で重みを読み直し、「あさ、ねこは」から「あさ、ねこはみちをあるく。」を生成できました。どちらの学習・推論ステップもネットワーク無効、CPU 実行です。当時は `Dockerfile.train` と `Dockerfile.verify` に分けていましたが、現在は一つの `Dockerfile` の `trained-model` ターゲットと `verified-model` ターゲットに統合しています。
 
 学習文 108 件、未学習の主語・動作の組み合わせからなる評価文 36 件、文字種類 36、パラメータ 43,044。評価損失は学習前 3.6296、学習後 0.5019。評価は同じ単語・定型文の組み合わせ内に限ります。学習データに存在しない文字は入力できません。
 
-容量が十分ある環境では通常の Dockerfile の実行手順も使えます。今回使った一時環境による再学習は `docker build --progress=plain -f Dockerfile.train --output type=local,dest=/tmp/language-model .` です。保存した重みを検証するには `cp /tmp/language-model/model.pt ./model.pt` でビルドコンテキストに置き、`docker build --progress=plain -f Dockerfile.verify --output type=local,dest=/tmp/language-verify .` を実行します。`model.pt` は再生成できる成果物なので Git 管理対象外です。ビルドキャッシュを使用すると学習が省略される場合があります。
+容量が十分ある環境では通常の Dockerfile の実行手順も使えます。一時環境による再学習は `docker build --progress=plain --target trained-model --output type=local,dest=/tmp/language-model .` です。保存した重みを検証するには `cp /tmp/language-model/model.pt ./model.pt` でビルドコンテキストに置き、`docker build --progress=plain --target verified-model --output type=local,dest=/tmp/language-verify .` を実行します。`model.pt` は再生成できる成果物なので Git 管理対象外です。ビルドキャッシュを使用すると学習が省略される場合があります。
 
 ## トークナイザーの比較
 
